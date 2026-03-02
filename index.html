@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>饭圈舆情分析看板 · 最终版</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2/dist/echarts-wordcloud.min.js"></script>
+
+<style>
+/* ── 全局 ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body {
+  background: #f8f9fa;
+  color: #1a1a1a;
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  min-height: 100vh;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── 卡片 ── */
+.card {
+  background: #ffffff;
+  border: 1px solid #e8eaed;
+  border-radius: 12px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
+  transition: box-shadow .2s;
+}
+.card:hover { box-shadow: 0 2px 8px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06); }
+
+/* ── 段落标题 ── */
+.sec-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.sec-title-bar {
+  width: 3px; height: 14px;
+  background: #1a1a1a;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* ── 大数字 ── */
+.big-num {
+  font-size: 28px;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1;
+  letter-spacing: -.02em;
+}
+
+/* ── 输入框 ── */
+.textarea-input {
+  width: 100%;
+  background: #fafafa;
+  border: 1px solid #e8eaed;
+  border-radius: 8px;
+  color: #1a1a1a;
+  font-size: 13px;
+  line-height: 1.65;
+  resize: vertical;
+  transition: border .15s, box-shadow .15s;
+  padding: 12px 14px;
+}
+.textarea-input:focus {
+  outline: none;
+  border-color: #9ca3af;
+  box-shadow: 0 0 0 3px rgba(0,0,0,.06);
+  background: #fff;
+}
+.textarea-input::placeholder { color: #c0c4cc; }
+
+/* ── 按钮 ── */
+.btn-primary {
+  background: #111827;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  padding: 9px 22px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background .15s, transform .1s, box-shadow .15s;
+  white-space: nowrap;
+  letter-spacing: .02em;
+}
+.btn-primary:hover { background: #374151; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+.btn-primary:active { transform: translateY(1px); }
+.btn-primary:disabled { background: #9ca3af; cursor: not-allowed; transform: none; box-shadow: none; }
+
+.btn-secondary {
+  background: #fff;
+  color: #374151;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 9px 18px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.btn-secondary:hover { border-color: #6b7280; color: #111827; background: #f9fafb; }
+
+.btn-ghost {
+  background: transparent;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.btn-ghost:hover { border-color: #9ca3af; color: #374151; background: #f9fafb; }
+
+/* ── 选项卡 ── */
+.tab-bar {
+  display: flex;
+  background: #f3f4f6;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 2px;
+}
+.tab-btn {
+  padding: 6px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .18s;
+  border: none;
+  background: transparent;
+  color: #6b7280;
+  letter-spacing: .02em;
+}
+.tab-btn.active {
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 1px 4px rgba(0,0,0,.1);
+}
+.tab-btn:not(.active):hover { color: #374151; }
+
+/* ── 排行表格 ── */
+.rank-tbl { width: 100%; border-collapse: collapse; }
+.rank-tbl th {
+  font-size: 10px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: #9ca3af;
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid #f3f4f6;
+  background: #fafafa;
+  font-weight: 600;
+}
+.rank-tbl td {
+  padding: 9px 10px;
+  font-size: 12px;
+  border-bottom: 1px solid #f9fafb;
+  color: #374151;
+}
+.rank-tbl tr:last-child td { border-bottom: none; }
+.rank-tbl tbody tr {
+  cursor: pointer;
+  transition: background .12s;
+}
+.rank-tbl tbody tr:hover { background: #f9fafb; }
+.rank-tbl tbody tr.row-selected { background: #eff6ff !important; }
+.rank-tbl tbody tr.row-selected td { color: #1d4ed8; }
+
+/* ── 排名徽章 ── */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px; height: 20px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.b1 { background: #fef3c7; color: #d97706; }
+.b2 { background: #f1f5f9; color: #64748b; }
+.b3 { background: #fdf4ee; color: #c2610a; }
+.bn { background: #f9fafb; color: #9ca3af; }
+
+/* ── 进度条 ── */
+.pbar { height: 3px; border-radius: 2px; background: #f3f4f6; overflow: hidden; margin-top: 3px; }
+.pfill { height: 100%; border-radius: 2px; background: #1a1a1a; transition: width .6s cubic-bezier(.4,0,.2,1); }
+.pfill-blue { background: #3b82f6; }
+.pfill-amber { background: #f59e0b; }
+
+/* ── 标签 ── */
+.tag {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 600;
+}
+.tag-star  { background: #eff6ff; color: #2563eb; }
+.tag-cp    { background: #fdf4ff; color: #9333ea; }
+.tag-org   { background: #f0fdf4; color: #16a34a; }
+.tag-black { background: #fff1f2; color: #e11d48; }
+
+/* ── 关联词胶囊 ── */
+.phrase-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+  cursor: default;
+  transition: all .15s;
+}
+.phrase-chip:hover { background: #e5e7eb; border-color: #d1d5db; }
+.phrase-chip.top3 { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.phrase-num {
+  font-size: 10px;
+  background: rgba(0,0,0,.08);
+  padding: 1px 6px;
+  border-radius: 10px;
+  color: inherit;
+}
+
+/* ── 投诉原句 ── */
+.sent-item {
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.7;
+  background: #fafafa;
+  border: 1px solid #f3f4f6;
+  color: #374151;
+  margin-bottom: 6px;
+  transition: border .15s;
+}
+.sent-item:hover { border-color: #d1d5db; background: #fff; }
+.sent-item em { font-style: normal; color: #1d4ed8; font-weight: 700; background: #dbeafe; padding: 0 2px; border-radius: 3px; }
+
+/* ── 空状态 ── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+  color: #9ca3af;
+  gap: 8px;
+  font-size: 12px;
+}
+
+/* ── Modal 遮罩 ── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.35);
+  backdrop-filter: blur(3px);
+  z-index: 999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.modal-box {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.18), 0 4px 16px rgba(0,0,0,.08);
+  width: 100%;
+  max-width: 680px;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: modalIn .2s cubic-bezier(.4,0,.2,1);
+}
+@keyframes modalIn {
+  from { opacity: 0; transform: scale(.96) translateY(8px); }
+  to   { opacity: 1; transform: scale(1)  translateY(0); }
+}
+.modal-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-body { padding: 20px 24px; flex: 1; overflow-y: auto; }
+.modal-footer {
+  padding: 16px 24px;
+  border-top: 1px solid #f3f4f6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* ── 统计概览卡 ── */
+.stat-card {
+  background: #fff;
+  border: 1px solid #e8eaed;
+  border-radius: 10px;
+  padding: 16px 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+}
+.stat-label { font-size: 11px; color: #9ca3af; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+.stat-sub   { font-size: 11px; color: #9ca3af; margin-top: 5px; }
+
+/* ── Header ── */
+.app-header {
+  background: #fff;
+  border-bottom: 1px solid #e8eaed;
+  padding: 0 24px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 1px 4px rgba(0,0,0,.04);
+}
+
+/* ── 滚动条 ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* ── 动画 ── */
+@keyframes fadeUp { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.fu { animation: fadeUp .3s ease both; }
+
+/* ── 在线指示 ── */
+.online-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 2px #dcfce7;
+  flex-shrink: 0;
+}
+@keyframes breathe { 0%,100%{box-shadow:0 0 0 2px #dcfce7} 50%{box-shadow:0 0 0 4px #bbf7d0} }
+.online-dot { animation: breathe 2s infinite; }
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #111827;
+  color: #fff;
+  padding: 10px 22px;
+  border-radius: 24px;
+  font-size: 13px;
+  font-weight: 500;
+  z-index: 9999;
+  box-shadow: 0 4px 20px rgba(0,0,0,.25);
+  pointer-events: none;
+  animation: toastIn .25s ease both;
+}
+@keyframes toastIn { from{opacity:0;transform:translateX(-50%) translateY(8px)} to{opacity:1;transform:translateX(-50%) translateY(0)} }
+
+/* ── 归因面板 ── */
+.lens-panel {
+  background: #fff;
+  border: 1px solid #e8eaed;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.lens-panel-header {
+  background: #f9fafb;
+  border-bottom: 1px solid #f3f4f6;
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lens-panel-body { padding: 14px; }
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<!-- ======== Toast ======== -->
+<div class="toast" v-if="toastMsg">{{ toastMsg }}</div>
+
+<!-- ======== Modal：管理明星名单 ======== -->
+<div class="modal-overlay" v-if="showModal" @click.self="closeModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div>
+        <div style="font-size:16px;font-weight:700;color:#111827">⚙️ 管理明星白名单</div>
+        <div style="font-size:12px;color:#9ca3af;margin-top:3px">用逗号分隔名字，支持中英文 · 已自动保存至本地</div>
+      </div>
+      <button class="btn-ghost" @click="closeModal">✕ 关闭</button>
+    </div>
+    <div class="modal-body">
+      <div class="flex items-center justify-between mb-3">
+        <span style="font-size:12px;color:#6b7280">当前名单：<b style="color:#111827">{{ modalCount }}</b> 个词条</span>
+        <div class="flex gap-2">
+          <button class="btn-ghost" @click="resetModal">↩ 还原默认</button>
+          <button class="btn-ghost" @click="sortModal">↕ 排序</button>
+        </div>
+      </div>
+      <textarea
+        v-model="modalText"
+        class="textarea-input"
+        rows="16"
+        placeholder="输入名字，用逗号分隔，例如：王一博, 肖战, 易烊千玺, 博君一肖..."
+        style="font-size:12px;line-height:1.7;"
+      ></textarea>
+      <div style="font-size:11px;color:#9ca3af;margin-top:8px">
+        💡 修改后点击「保存并应用」，下次刷新页面名单依然有效（存储于浏览器 localStorage）
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" @click="closeModal">取消</button>
+      <button class="btn-primary" @click="saveModal">💾 保存并应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- ======== Header ======== -->
+<header class="app-header">
+  <div class="flex items-center gap-4">
+    <div style="width:32px;height:32px;background:#111827;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">🛡</div>
+    <div>
+      <div style="font-size:15px;font-weight:800;color:#111827;letter-spacing:-.01em;">饭圈舆情分析看板</div>
+      <div style="font-size:10px;color:#9ca3af;letter-spacing:.08em;">FAN CIRCLE SENTIMENT ANALYTICS</div>
+    </div>
+    <div style="width:1px;height:24px;background:#e5e7eb;margin:0 4px;"></div>
+    <div class="flex items-center gap-2">
+      <div class="online-dot"></div>
+      <span style="font-size:11px;color:#6b7280;">本地运算 · 数据不出境</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    <span v-if="analyzed" style="font-size:11px;color:#9ca3af;">
+      语料 <b style="color:#374151">{{ totalLines }}</b> 条 ·
+      命中 <b style="color:#374151">{{ celebHitCount }}</b> 人次 ·
+      上次分析 <b style="color:#374151">{{ lastTime }}</b>
+    </span>
+    <button class="btn-ghost" @click="openModal">⚙️ 管理名单</button>
+    <span style="font-size:11px;color:#d1d5db;">|</span>
+    <span style="font-size:11px;color:#9ca3af;">{{ nowStr }}</span>
+  </div>
+</header>
+
+<!-- ======== 主体 ======== -->
+<main class="p-5 space-y-4" style="max-width:1600px;margin:0 auto;">
+
+  <!-- 输入区 -->
+  <div class="card p-5">
+    <div class="flex items-center justify-between mb-3">
+      <span class="sec-title"><span class="sec-title-bar"></span>语料数据输入</span>
+      <span style="font-size:11px;color:#9ca3af;">每行一条投诉内容，支持直接从 Excel 粘贴</span>
+    </div>
+    <textarea
+      v-model="rawText"
+      class="textarea-input"
+      rows="5"
+      placeholder="请将投诉语料粘贴至此处，每行为一条独立投诉。例如：&#10;举报@王一博工作室 散布造谣内容，称其与导演有不当关系，严重诽谤&#10;投诉肖战粉丝后援会 集体人肉路人，曝光身份证号码和家庭住址&#10;易烊千玺反黑站 大量控评刷榜，操控数据打投"
+    ></textarea>
+    <div class="flex items-center justify-between mt-3">
+      <div class="flex items-center gap-5" style="font-size:12px;color:#9ca3af;">
+        <span>行数 <b style="color:#374151">{{ lineCount }}</b></span>
+        <span>字符 <b style="color:#374151">{{ charCount }}</b></span>
+        <span>名单词条 <b style="color:#374151">{{ celebDB.length }}</b></span>
+      </div>
+      <div class="flex gap-2">
+        <button class="btn-secondary" @click="loadDemo">📋 载入示例</button>
+        <button class="btn-secondary" @click="clearAll">🗑 清空</button>
+        <button class="btn-primary" @click="doAnalyze" :disabled="!rawText.trim() || analyzing">
+          {{ analyzing ? '⚙️ 分析中…' : '🔍 立即分析' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 概览统计 -->
+  <div class="grid grid-cols-5 gap-3 fu" v-if="analyzed">
+    <div class="stat-card" v-for="s in overviewStats" :key="s.label">
+      <div class="stat-label">{{ s.label }}</div>
+      <div class="big-num" :style="`color:${s.color}`">{{ s.val }}</div>
+      <div class="stat-sub">{{ s.sub }}</div>
+    </div>
+  </div>
+
+  <!-- 中部：词云 + 榜单 + 饼图 -->
+  <div class="grid gap-4 fu" style="grid-template-columns:1fr 1.1fr 1.1fr;animation-delay:.05s" v-if="analyzed">
+
+    <!-- 左：词云 -->
+    <div class="card p-4" style="min-height:420px;">
+      <div class="flex items-center justify-between mb-3">
+        <span class="sec-title"><span class="sec-title-bar"></span>明星词云</span>
+        <span style="font-size:10px;color:#9ca3af;">点击词语联动详情</span>
+      </div>
+      <div id="wordCloud" style="height:360px;width:100%;"></div>
+    </div>
+
+    <!-- 中：双榜 -->
+    <div class="card p-4" style="min-height:420px;">
+      <div class="flex items-center justify-between mb-3">
+        <div class="tab-bar">
+          <button class="tab-btn" :class="{active:rankTab==='celeb'}" @click="rankTab='celeb'">🌟 纯净明星榜</button>
+          <button class="tab-btn" :class="{active:rankTab==='hot'}" @click="rankTab='hot'">🔥 全站热词榜</button>
+        </div>
+      </div>
+      <!-- 纯净明星榜 -->
+      <div v-if="rankTab==='celeb'" style="overflow-y:auto;max-height:350px;">
+        <table class="rank-tbl" v-if="celebRank.length">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th>明星 / CP / 花名</th>
+              <th style="width:56px;text-align:right;">次数</th>
+              <th style="width:100px;">占比</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(r,i) in celebRank" :key="r.word"
+              :class="{'row-selected': selectedWord===r.word}"
+              @click="selectWord(r.word)"
+            >
+              <td><span class="badge" :class="i===0?'b1':i===1?'b2':i===2?'b3':'bn'">{{i+1}}</span></td>
+              <td>
+                <div style="font-weight:700;font-size:13px;color:#111827;">{{ r.word }}</div>
+                <div style="margin-top:2px;"><span class="tag" :class="r.catTag">{{ r.cat }}</span></div>
+              </td>
+              <td style="text-align:right;font-weight:800;color:#111827;">{{ r.count }}</td>
+              <td>
+                <span style="font-size:12px;font-weight:700;color:#374151;">{{ r.pct }}%</span>
+                <div class="pbar"><div class="pfill" :style="`width:${Math.min(r.pct*2,100)}%`"></div></div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="empty-state" v-else>
+          <div style="font-size:28px;">🌟</div>
+          <div>暂未命中名单中的明星</div>
+        </div>
+      </div>
+      <!-- 全站热词榜 -->
+      <div v-if="rankTab==='hot'" style="overflow-y:auto;max-height:350px;">
+        <table class="rank-tbl" v-if="hotRank.length">
+          <thead>
+            <tr>
+              <th style="width:36px;">#</th>
+              <th>高频词汇</th>
+              <th style="width:56px;text-align:right;">次数</th>
+              <th style="width:100px;">占比</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(r,i) in hotRank" :key="r.word">
+              <td><span class="badge" :class="i===0?'b1':i===1?'b2':i===2?'b3':'bn'">{{i+1}}</span></td>
+              <td style="font-weight:600;font-size:13px;color:#111827;">{{ r.word }}</td>
+              <td style="text-align:right;font-weight:800;color:#374151;">{{ r.count }}</td>
+              <td>
+                <span style="font-size:12px;font-weight:700;color:#6b7280;">{{ r.pct }}%</span>
+                <div class="pbar"><div class="pfill pfill-amber" :style="`width:${Math.min(r.pct*2,100)}%`"></div></div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="empty-state" v-else>
+          <div style="font-size:28px;">🔥</div>
+          <div>暂无高频词</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右：饼图 -->
+    <div class="card p-4" style="min-height:420px;">
+      <div class="flex items-center justify-between mb-3">
+        <span class="sec-title"><span class="sec-title-bar"></span>舆情类型分布</span>
+      </div>
+      <div id="pieChart" style="height:360px;width:100%;"></div>
+    </div>
+  </div>
+
+  <!-- 底部：舆情透视镜 -->
+  <div class="card p-5 fu" style="animation-delay:.1s;" v-if="analyzed">
+    <div class="flex items-center gap-3 mb-4">
+      <span class="sec-title"><span class="sec-title-bar"></span>舆情透视镜</span>
+      <template v-if="selectedWord">
+        <span style="font-size:12px;color:#9ca3af;">当前聚焦：</span>
+        <span style="font-size:15px;font-weight:800;color:#111827;">{{ selectedWord }}</span>
+        <span style="font-size:12px;color:#9ca3af;">· {{ lensLines.length }} 条相关投诉</span>
+        <button @click="selectedWord='';lensLines=[];lensTopPhrases=[]" class="btn-ghost" style="padding:4px 10px;font-size:11px;margin-left:4px;">✕ 取消</button>
+      </template>
+      <span v-else style="font-size:12px;color:#9ca3af;">← 点击左侧词云或榜单中的名字，查看同句关联词与投诉原文</span>
+    </div>
+
+    <!-- 有选中词 -->
+    <div v-if="selectedWord" class="grid grid-cols-2 gap-4">
+      <!-- 关联短语 -->
+      <div class="lens-panel">
+        <div class="lens-panel-header">
+          <span>📡</span> 同句高频关联短语 Top 10
+        </div>
+        <div class="lens-panel-body">
+          <div v-if="lensTopPhrases.length" class="flex flex-wrap gap-2">
+            <div
+              v-for="(p,i) in lensTopPhrases" :key="i"
+              class="phrase-chip" :class="{top3: i<3}"
+            >
+              <span style="font-size:13px;color:#9ca3af;">{{ ['🥇','🥈','🥉','4','5','6','7','8','9','10'][i] }}</span>
+              {{ p.phrase }}
+              <span class="phrase-num">{{ p.count }}</span>
+            </div>
+          </div>
+          <div class="empty-state" v-else>
+            <div style="font-size:24px;">📡</div>
+            <div>暂无关联短语</div>
+          </div>
+        </div>
+      </div>
+      <!-- 原句列表 -->
+      <div class="lens-panel" style="max-height:320px;display:flex;flex-direction:column;">
+        <div class="lens-panel-header">
+          <span>📄</span> 相关投诉原句（{{ lensLines.length }} 条，最多展示 50）
+        </div>
+        <div class="lens-panel-body" style="overflow-y:auto;flex:1;">
+          <div v-if="lensLines.length">
+            <div
+              class="sent-item"
+              v-for="(ln,i) in lensLines.slice(0,50)" :key="i"
+              v-html="highlightSent(ln)"
+            ></div>
+            <div v-if="lensLines.length>50" style="font-size:11px;color:#9ca3af;text-align:center;padding-top:6px;">
+              仅展示前 50 条
+            </div>
+          </div>
+          <div class="empty-state" v-else>
+            <div style="font-size:24px;">📄</div>暂无原句
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 未选中 -->
+    <div v-else style="min-height:120px;display:flex;align-items:center;justify-content:center;color:#9ca3af;font-size:13px;border:1.5px dashed #e5e7eb;border-radius:10px;">
+      🔭 请先点击词云或榜单中的明星名字
+    </div>
+  </div>
+
+  <!-- 关键词命中明细 -->
+  <div class="card p-5 fu" style="animation-delay:.15s;" v-if="analyzed">
+    <div class="flex items-center justify-between mb-4">
+      <span class="sec-title"><span class="sec-title-bar"></span>关键词命中明细</span>
+      <span style="font-size:11px;color:#9ca3af;">各舆情类型触发关键词统计</span>
+    </div>
+    <div class="grid grid-cols-6 gap-3">
+      <div
+        v-for="(c,k) in catStats" :key="k"
+        style="border:1px solid #f3f4f6;border-radius:10px;padding:14px;background:#fafafa;"
+      >
+        <div class="flex items-center justify-between mb-3">
+          <span style="font-size:11px;font-weight:700;color:#374151;">{{ c.label }}</span>
+          <span style="font-size:20px;font-weight:800;color:#111827;">{{ c.total }}</span>
+        </div>
+        <div style="height:3px;border-radius:2px;margin-bottom:10px;background:linear-gradient(90deg,#f3f4f6,#f3f4f6);">
+          <div :style="`width:${Math.min((c.total/Math.max(totalLines,1))*100*2,100)}%;height:100%;border-radius:2px;background:${c.color};transition:width .6s`"></div>
+        </div>
+        <div class="flex flex-wrap gap-1">
+          <span
+            v-for="kw in c.topKws" :key="kw.w"
+            style="font-size:10px;padding:2px 7px;border-radius:8px;background:#fff;border:1px solid #e5e7eb;color:#6b7280;"
+          >{{ kw.w }} <span style="color:#9ca3af;">({{ kw.n }})</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<footer style="text-align:center;padding:20px;font-size:11px;color:#c0c4cc;border-top:1px solid #f3f4f6;letter-spacing:.06em;">
+  ⚡ 全程本地运算 · 数据不经过任何服务器 · 仅供内容审核人员合规使用
+</footer>
+
+</div>
+
+<!-- ======== Vue 3 ======== -->
+<script>
+const { createApp, ref, computed, watch, nextTick } = Vue;
+
+// ── 默认明星数据库 ──────────────────────────────────────────────
+const DEFAULT_CELEB_RAW = [
+  '王一博','一博','博哥','无极','冰帝',
+  '肖战','战战','肖老师','战哥',
+  '易烊千玺','千玺','小四','玺玺',
+  '蔡徐坤','坤坤','鸡坤',
+  '吴磊','磊磊',
+  '许凯','许大鳌',
+  '罗云熙','云熙','罗老师',
+  '陈星旭','张新成','白鹿',
+  '龚俊','俊俊',
+  '白敬亭','亭亭',
+  '张哲瀚','哲哲',
+  '邓伦','伦伦',
+  '李现','现哥','现仔',
+  '朱一龙','龙龙',
+  '成毅','毅哥',
+  '许魏洲','王鹤棣','棣棣',
+  '侯明昊','范丞丞','丞丞',
+  '黄明昊','Justin',
+  '刘宇宁','宁哥',
+  '刘昊然','昊然','然然',
+  '彭昱畅','畅畅',
+  '王俊凯','凯凯',
+  '王源','源宝',
+  '张艺兴','艺兴','lay','小羊',
+  '吴亦凡','凡凡','吴签',
+  '鹿晗','晗晗',
+  '陈伟霆','霆锋','霆哥',
+  '杨洋','洋洋',
+  '魏大勋','大勋',
+  '李易峰','峰哥',
+  '华晨宇','花花',
+  '周深','深深','竹子',
+  '刘宪华','Henry',
+  '黄子韬','韬哥',
+  '张若昀','若昀',
+  '白宇','宇哥',
+  '邓超','超哥',
+  '林更新','大林',
+  '周渝民','仔仔',
+  '贾乃亮','亮亮',
+  '李荣浩','荣浩',
+  '迪丽热巴','热巴','巴扎黑',
+  '赵露思','露思','思思','小马',
+  '虞书欣','欣欣','芒果',
+  '杨紫','紫紫','宝儿',
+  '刘亦菲','神仙姐姐','仙女姐姐',
+  '宋祖儿','祖儿',
+  '孟美岐','美岐',
+  '吴宣仪','宣仪',
+  '赵今麦','今麦','麦麦',
+  '章若楠','楠楠',
+  '周冬雨','冬雨','麻雀',
+  '吴谨言','谨言',
+  '袁冰妍','冰妍',
+  '陈钰琪','钰琪',
+  '景甜','唐艺昕','小昕',
+  '蒋欣','欣欣',
+  '谭松韵','松韵',
+  '宣璐','张雪迎',
+  '李兰迪','兰迪',
+  '热依扎','依扎',
+  '鞠婧祎','鞠鞠','四千岁',
+  '周也','陈都灵',
+  '林允','允儿',
+  '王楚然','楚然',
+  '金晨','晨晨',
+  '李沁','沁沁',
+  '古力娜扎','娜扎',
+  '宋茜','Victoria',
+  '关晓彤','晓彤',
+  '郑爽','爽爽','烟花',
+  '杨幂','幂幂','小糯米',
+  '赵丽颖','颖宝','颖儿',
+  '刘诗诗','诗诗',
+  '唐嫣','嫣嫣',
+  '戚薇','薇薇',
+  '袁姗姗','姗姗',
+  '王鸥','鸥鸥',
+  '陈意涵','意涵',
+  '王珞丹','珞丹',
+  '孙俪','俪姐','甜蜜蜜',
+  '王嘉尔','嘉嘉','Jackson',
+  '周杰伦','杰伦','周董',
+  '林俊杰','JJ',
+  '蔡依林','Jolin',
+  '邓紫棋','GEM','紫棋',
+  '张惠妹','阿妹',
+  '王菲','菲姐','天后',
+  '陈奕迅','Eason',
+  '罗志祥','小猪',
+  '郭富城','城城',
+  '张学友','歌神',
+  '刘德华','华仔',
+  '梁朝伟','伟仔',
+  '黄晓明','晓明哥',
+  '黄磊','磊叔',
+  '何炅','炅炅',
+  '吴昕','昕昕',
+  '谢娜','娜姐',
+  '张杰','杰哥',
+  '陈坤','坤哥',
+  '博君一肖','肖博','王博',
+  '帝后','玺博','千博',
+  '龙城','成龙cp','战颖',
+  '磊露','棣思',
+  '也就是','kdl','磕',
+  'BTS','防弹少年团','ARMY',
+  'EXO','BLACKPINK','TWICE',
+  'NCT','Stray Kids','SKZ',
+  'ENHYPEN','aespa','IVE',
+  'NewJeans','SEVENTEEN',
+  '饭圈','粉圈','大粉','站子',
+  '超话','应援','后援','反黑',
+  '控评','刷榜','打榜','倒奶',
+  '氪金','数据女工','流量',
+  '废物','糊咖','烂片王',
+  '渣男','绿茶',
+  '工作室',
+];
+
+// ── 停用词 ──────────────────────────────────────────────────────
+const STOP_WORDS = new Set([
+  '的','了','在','是','我','有','和','就','不','人','都','一','上','也','很','到','说','要','你',
+  '被','对','但','地','以','等','而','还','没','这','那','为','他','她','它','与','于','从','把',
+  '让','用','中','其','及','或','如','则','又','能','会','时','起','后','前','当','间','内','外',
+  '自','可','已','将','因','便','向','着','过','来','去','吧','呢','啊','哦','哈','嗯','吗','呀',
+  '这个','那个','什么','怎么','哪里','一些','一直','一样','进行','相关','内容','账号','用户',
+  '投诉','举报','希望','请求','处理','平台','官方','审核','违规','行为','问题','情况','造成',
+  '影响','发现','已经','目前','确实','涉及','通过','表示','显示','博主','评论','转发','点赞',
+  '关注','粉丝','明星','艺人','偶像','爱豆','以及','关于','导致','如果','因为','所以','但是',
+  '虽然','然而','不过','可是','而且','并且','甚至','以为','认为','觉得','发布','发表','评价',
+  '大量','不断','持续','严重','方式','组织','成员','言论','信息','他们','我们','自己','大家',
+  '反复','多次','长期','目前',
+]);
+
+// ── 舆情分类规则 ─────────────────────────────────────────────────
+const CAT_RULES = {
+  rumor:   { label:'造谣诽谤', color:'#dc2626', kws:['造谣','诽谤','谣言','虚假','捏造','污蔑','散布','假消息','不实','诋毁','抹黑','黑料','伪造'] },
+  abuse:   { label:'谩骂攻击', color:'#ea580c', kws:['谩骂','辱骂','攻击','侮辱','骚扰','人身攻击','语言暴力','污言','恶意评论','喷子','侮辱人格'] },
+  doxx:    { label:'人肉隐私', color:'#7c3aed', kws:['人肉','隐私','身份证','住址','家庭','电话','联系方式','地址','个人信息','泄露','曝光'] },
+  mob:     { label:'控评刷榜', color:'#1d4ed8', kws:['控评','刷榜','打榜','刷量','控制评论','洗版','轮博','投票','数据','营销号','操控','氪金','倒奶'] },
+  threat:  { label:'威胁恐吓', color:'#be185d', kws:['威胁','恐吓','报复','安全','死亡','跟踪','跟拍','私信威胁','封号','寄刀片'] },
+  group:   { label:'集体行动', color:'#0891b2', kws:['集体','组织','联合','发起','号召','呼吁','动员','后援会','应援','反黑站'] },
+};
+
+// ── 工具函数 ─────────────────────────────────────────────────────
+function extractNgrams(text) {
+  const result = [];
+  const chunks = text.match(/[\u4e00-\u9fa5]{2,}/g) || [];
+  chunks.forEach(chunk => {
+    for (let len = 2; len <= Math.min(5, chunk.length); len++) {
+      for (let s = 0; s <= chunk.length - len; s++) {
+        result.push(chunk.slice(s, s + len));
+      }
+    }
+  });
+  return result;
+}
+
+function extractAssocPhrases(lines, word) {
+  const freq = {};
+  lines.forEach(line => {
+    if (!line.includes(word)) return;
+    const seen = new Set();
+    const ngrams = extractNgrams(line);
+    ngrams.forEach(ng => {
+      if (ng === word || ng.includes(word) || STOP_WORDS.has(ng)) return;
+      if ([...ng].every(c => '的了在是我有和就不人都一上也很到说要你被对但地以等而还没这那为他她它'.includes(c))) return;
+      if (!seen.has(ng)) { seen.add(ng); freq[ng] = (freq[ng] || 0) + 1; }
+    });
+  });
+  return Object.entries(freq).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([phrase, count]) => ({ phrase, count }));
+}
+
+const LS_KEY = 'fanquan_celeb_db_v2';
+
+// ── Vue App ──────────────────────────────────────────────────────
+createApp({
+  setup() {
+    // ── 状态 ──
+    const rawText     = ref('');
+    const analyzed    = ref(false);
+    const analyzing   = ref(false);
+    const rankTab     = ref('celeb');
+    const lastTime    = ref('');
+    const nowStr      = ref('');
+    const toastMsg    = ref('');
+    const showModal   = ref(false);
+    const modalText   = ref('');
+
+    // ── 名单（从 localStorage 加载）──
+    function loadCelebDB() {
+      const saved = localStorage.getItem(LS_KEY);
+      if (saved) {
+        try { return JSON.parse(saved); } catch(e) {}
+      }
+      return [...new Set(DEFAULT_CELEB_RAW.map(s => s.trim()).filter(Boolean))];
+    }
+    const celebDB = ref(loadCelebDB());
+
+    // ── 分析结果 ──
+    const allLines         = ref([]);
+    const celebRank        = ref([]);
+    const hotRank          = ref([]);
+    const wcDataArr        = ref([]);
+    const pieDataArr       = ref([]);
+    const catStats         = ref({});
+    const overviewStats    = ref([]);
+    const selectedWord     = ref('');
+    const lensLines        = ref([]);
+    const lensTopPhrases   = ref([]);
+
+    let wcInst = null, pieInst = null;
+
+    // ── 计算属性 ──
+    const lineCount      = computed(() => rawText.value.trim() ? rawText.value.split('\n').filter(l => l.trim()).length : 0);
+    const charCount      = computed(() => rawText.value.length);
+    const totalLines     = computed(() => allLines.value.length);
+    const celebHitCount  = computed(() => celebRank.value.reduce((a, r) => a + r.count, 0));
+    const modalCount     = computed(() => modalText.value.split(',').map(s => s.trim()).filter(Boolean).length);
+
+    // 时钟
+    const tick = () => { nowStr.value = new Date().toLocaleString('zh-CN', { hour12: false }); };
+    tick(); setInterval(tick, 1000);
+
+    // ── Toast ──
+    let toastTimer = null;
+    function showToast(msg) {
+      toastMsg.value = msg;
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { toastMsg.value = ''; }, 2200);
+    }
+
+    // ── Modal ──
+    function openModal() {
+      modalText.value = celebDB.value.join(', ');
+      showModal.value = true;
+    }
+    function closeModal() { showModal.value = false; }
+    function saveModal() {
+      const arr = [...new Set(modalText.value.split(',').map(s => s.trim()).filter(Boolean))];
+      if (arr.length === 0) { showToast('❌ 名单不能为空'); return; }
+      celebDB.value = arr;
+      localStorage.setItem(LS_KEY, JSON.stringify(arr));
+      showModal.value = false;
+      showToast(`✅ 已保存 ${arr.length} 个词条`);
+      if (analyzed.value) doAnalyze();
+    }
+    function resetModal() {
+      modalText.value = [...new Set(DEFAULT_CELEB_RAW.map(s => s.trim()).filter(Boolean))].join(', ');
+      showToast('已还原默认名单，请点击保存');
+    }
+    function sortModal() {
+      const arr = [...new Set(modalText.value.split(',').map(s => s.trim()).filter(Boolean))].sort();
+      modalText.value = arr.join(', ');
+    }
+
+    // ── 核心分析 ──
+    function doAnalyze() {
+      if (!rawText.value.trim()) return;
+      analyzing.value = true;
+      selectedWord.value = '';
+      lensLines.value = [];
+      lensTopPhrases.value = [];
+
+      setTimeout(() => {
+        const lines = rawText.value.split('\n').map(l => l.trim()).filter(Boolean);
+        allLines.value = lines;
+        const total = lines.length;
+        const db = celebDB.value;
+
+        // 1. 明星命中
+        const cFreq = {};
+        db.forEach(c => { cFreq[c] = 0; });
+        lines.forEach(line => {
+          const seen = new Set();
+          db.forEach(c => {
+            if (!seen.has(c) && line.includes(c)) { seen.add(c); cFreq[c]++; }
+          });
+        });
+        const cSorted = Object.entries(cFreq).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+
+        const cpWords    = ['博君一肖','帝后','玺博','千博','龙城','战颖','磊露','棣思','也就是','kdl'];
+        const orgWords   = ['站','后援','应援','反黑','超话','数据','控评','工作室'];
+        const blackWords = ['废物','糊咖','流量','饭圈','粉圈','大粉','渣男','绿茶'];
+
+        celebRank.value = cSorted.slice(0, 30).map(([word, count]) => {
+          const pct = +((count / total * 100).toFixed(1));
+          let cat = '明星/艺人', catTag = 'tag-star';
+          if (cpWords.some(c => word.includes(c) || c.includes(word))) { cat = 'CP名'; catTag = 'tag-cp'; }
+          else if (orgWords.some(c => word.includes(c))) { cat = '站·组织'; catTag = 'tag-org'; }
+          else if (blackWords.some(c => word.includes(c))) { cat = '花名·黑称'; catTag = 'tag-black'; }
+          return { word, count, pct, cat, catTag };
+        });
+
+        // 2. 全站热词
+        const wFreq = {};
+        lines.forEach(line => {
+          const seen = new Set();
+          extractNgrams(line).forEach(ng => {
+            if (!seen.has(ng) && !STOP_WORDS.has(ng) && ng.length >= 2) {
+              seen.add(ng); wFreq[ng] = (wFreq[ng] || 0) + 1;
+            }
+          });
+        });
+        hotRank.value = Object.entries(wFreq).filter(([, v]) => v > 1)
+          .sort((a, b) => b[1] - a[1]).slice(0, 30)
+          .map(([word, count]) => ({ word, count, pct: +((count / total * 100).toFixed(1)) }));
+
+        // 3. 词云
+        wcDataArr.value = cSorted.slice(0, 60).map(([name, value]) => ({ name, value }));
+
+        // 4. 舆情分类
+        const catRes = {};
+        Object.entries(CAT_RULES).forEach(([key, rule]) => {
+          let hits = 0; const kwC = {};
+          rule.kws.forEach(k => { kwC[k] = 0; });
+          lines.forEach(line => {
+            let hit = false;
+            rule.kws.forEach(k => { if (line.includes(k)) { kwC[k]++; hit = true; } });
+            if (hit) hits++;
+          });
+          catRes[key] = {
+            label: rule.label, color: rule.color, total: hits,
+            topKws: Object.entries(kwC).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([w, n]) => ({ w, n }))
+          };
+        });
+        catStats.value = catRes;
+
+        pieDataArr.value = Object.values(catRes).filter(c => c.total > 0)
+          .map(c => ({ value: c.total, name: c.label, itemStyle: { color: c.color } }));
+        if (!pieDataArr.value.length) pieDataArr.value = [{ value: total, name: '未分类', itemStyle: { color: '#9ca3af' } }];
+
+        // 5. 概览
+        const allKws = Object.values(CAT_RULES).flatMap(c => c.kws);
+        const rl = lines.filter(l => allKws.some(k => l.includes(k))).length;
+        const topCat = Object.values(catRes).sort((a, b) => b.total - a.total)[0];
+        const hotW = Object.entries(wFreq).filter(([, v]) => v > 1).length;
+
+        overviewStats.value = [
+          { label: '总投诉条数',  val: total,     sub: '本次语料总量',                  color: '#111827' },
+          { label: '明星命中次数', val: celebHitCount.value || cSorted.reduce((a,[,v])=>a+v,0), sub: `${cSorted.length} 位明星被提及`, color: '#111827' },
+          { label: '规则触发条数', val: rl,        sub: `占比 ${(rl/total*100).toFixed(1)}%`, color: '#dc2626' },
+          { label: '高频词汇总量', val: hotW,      sub: '出现 2 次以上的词',             color: '#111827' },
+          { label: '最高危类型',  val: topCat?.total || 0, sub: topCat?.label || '—',    color: '#dc2626' },
+        ];
+
+        analyzed.value = true;
+        lastTime.value = new Date().toLocaleTimeString('zh-CN');
+        analyzing.value = false;
+
+        nextTick(() => { renderWC(); renderPie(); });
+        showToast(`✅ 分析完成，共 ${total} 条语料`);
+      }, 200);
+    }
+
+    // ── 选中词 ──
+    function selectWord(word) {
+      if (selectedWord.value === word) {
+        selectedWord.value = ''; lensLines.value = []; lensTopPhrases.value = [];
+        return;
+      }
+      selectedWord.value = word;
+      lensLines.value = allLines.value.filter(l => l.includes(word));
+      lensTopPhrases.value = extractAssocPhrases(allLines.value, word);
+    }
+
+    function highlightSent(line) {
+      if (!selectedWord.value) return line;
+      const esc = selectedWord.value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return line.replace(new RegExp(esc, 'g'), `<em>${selectedWord.value}</em>`);
+    }
+
+    // ── 图表渲染 ──
+    const WC_PALETTE = ['#111827','#1d4ed8','#374151','#6b7280','#1e40af','#475569','#2563eb','#334155','#1a1a2e','#0f172a'];
+
+    function renderWC() {
+      const el = document.getElementById('wordCloud');
+      if (!el) return;
+      if (!wcInst) wcInst = echarts.init(el);
+      wcInst.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          show: true, backgroundColor: '#fff', borderColor: '#e5e7eb',
+          textStyle: { color: '#111827', fontSize: 12 },
+          formatter: p => `<b>${p.name}</b>：${p.value} 次`
+        },
+        series: [{
+          type: 'wordCloud', shape: 'circle',
+          left: 'center', top: 'center', width: '95%', height: '95%',
+          sizeRange: [14, 52], rotationRange: [-30, 30], rotationStep: 30,
+          gridSize: 10, drawOutOfBound: false, shrinkToFit: true,
+          emphasis: { focus: 'self', textStyle: { textShadowBlur: 8, textShadowColor: 'rgba(0,0,0,.2)' } },
+          textStyle: {
+            fontFamily: '-apple-system, PingFang SC, Microsoft YaHei',
+            fontWeight: 'bold',
+            color: () => WC_PALETTE[Math.floor(Math.random() * WC_PALETTE.length)]
+          },
+          data: wcDataArr.value,
+        }]
+      });
+      // 词云点击事件
+      wcInst.off('click');
+      wcInst.on('click', params => { selectWord(params.name); });
+    }
+
+    function renderPie() {
+      const el = document.getElementById('pieChart');
+      if (!el) return;
+      if (!pieInst) pieInst = echarts.init(el);
+      pieInst.setOption({
+        backgroundColor: 'transparent',
+        tooltip: {
+          trigger: 'item', backgroundColor: '#fff', borderColor: '#e5e7eb',
+          textStyle: { color: '#111827', fontSize: 12 },
+          formatter: '{b}<br/>数量：{c} 条<br/>占比：{d}%'
+        },
+        legend: {
+          orient: 'vertical', right: '4%', top: 'center',
+          textStyle: { color: '#374151', fontSize: 11 }, itemWidth: 10, itemHeight: 10, icon: 'circle',
+          formatter: name => name,
+        },
+        series: [{
+          name: '舆情类型', type: 'pie',
+          radius: ['40%', '68%'], center: ['36%', '50%'],
+          avoidLabelOverlap: true,
+          itemStyle: { borderRadius: 5, borderColor: '#fff', borderWidth: 2 },
+          label: { show: true, formatter: '{d}%', fontSize: 11, color: '#374151' },
+          labelLine: { length: 8, length2: 14, lineStyle: { color: '#d1d5db' } },
+          data: pieDataArr.value,
+          emphasis: { itemStyle: { shadowBlur: 16, shadowColor: 'rgba(0,0,0,.1)' }, scale: true, scaleSize: 6 },
+        }]
+      });
+    }
+
+    window.addEventListener('resize', () => {
+      wcInst && wcInst.resize();
+      pieInst && pieInst.resize();
+    });
+
+    // ── 示例数据 ──
+    function loadDemo() {
+      rawText.value = `举报@王一博工作室 散布造谣内容，声称其与导演有不当关系，严重诽谤，要求官方律师函处理
+投诉肖战粉丝后援会 集体组织人肉路人，曝光身份证号码和家庭住址，严重侵犯个人隐私
+易烊千玺反黑站账号 大量发布辱骂攻击言论，对他人进行人身攻击，语言暴力严重
+用户@迪丽热巴应援 持续刷榜控评，操控数据打投，干扰平台正常排名
+举报赵露思黑粉账号 捏造虚假八卦造谣，散布诽谤性内容，损害艺人名誉
+虞书欣后援团发起集体控评行动，持续洗版压热搜，违规操控舆论
+账号@王一博数据站 组织氪金倒奶，号召粉丝大量购买刷量，涉嫌欺诈
+投诉肖战粉丝群主 以律师函名义威胁路人删帖，涉嫌恐吓骚扰
+易烊千玺帝后CP粉丝 对赵露思粉丝集体谩骂，制造饭圈对立
+举报迪丽热巴某站姐 在直播中造谣称艺人感情状况，传播虚假信息
+王一博博君一肖CP粉 与其他粉丝群体发生严重骂战，双方相互人身攻击
+肖战工作室非官方账号 发布含侮辱性内容的图文，严重谩骂对家艺人
+虞书欣芒果账号 集体组织举报他人账号，进行恶意封号骚扰
+赵露思控评小组 大量刷数据打投，氪金购买投票，违反平台规则
+迪丽热巴粉圈大粉 散布竞争艺人谣言，捏造黑料传播，诽谤他人
+举报@王一博反黑站 跟踪拍摄明星日常行程，泄露私人隐私信息
+肖战律师函事件持续发酵，相关账号继续造谣传谣，情节严重
+易烊千玺玺博CP粉组织控评，大量发布不实言论，控制舆论走向
+赵露思棣思CP后援 集体人肉路人粉，曝光家庭信息和工作单位
+虞书欣欣欣后援会 发起饭圈群体对战，组织骂战攻击行为
+王一博废人黑粉账号 持续发布黑料内容，捏造造谣，损害名誉
+肖战粉丝团组织打榜氪金，号召集体倒奶，涉嫌违规商业行为
+易烊千玺应援会成员 集体发起威胁，寄刀片行为，涉及人身安全
+迪丽热巴巴扎黑黑粉 大量散布诽谤言论，造谣传谣，严重污蔑
+赵露思马小跳控评组 组织轮博刷量，人工干预热搜排名
+虞书欣芒果粉丝团 对比排名发起谩骂，骚扰对家粉丝账号
+举报王一博冰帝相关账号 传播私密照片，泄露个人隐私，情节恶劣
+肖战战战后援会 集体造谣称其参与某事件，捏造事实，严重诽谤
+易烊千玺千玺应援站 联合多账号控制评论区，压制不同声音
+迪丽热巴热巴粉丝群 大规模组织人肉其他明星粉丝，泄露个人信息
+赵露思思思数据站 持续刷量打投，操控数据，违反平台规定
+虞书欣书欣粉丝后援 大量发布造谣内容，诽谤其他艺人及其粉丝`;
+      doAnalyze();
+    }
+
+    function clearAll() {
+      rawText.value = ''; analyzed.value = false;
+      selectedWord.value = ''; lensLines.value = []; lensTopPhrases.value = [];
+      if (wcInst) wcInst.clear();
+      if (pieInst) pieInst.clear();
+    }
+
+    return {
+      rawText, analyzed, analyzing, rankTab, lastTime, nowStr,
+      toastMsg, showModal, modalText, modalCount,
+      celebDB, lineCount, charCount, totalLines, celebHitCount,
+      celebRank, hotRank, wcDataArr, pieDataArr, catStats,
+      overviewStats, selectedWord, lensLines, lensTopPhrases,
+      doAnalyze, selectWord, highlightSent, loadDemo, clearAll,
+      openModal, closeModal, saveModal, resetModal, sortModal,
+    };
+  }
+}).mount('#app');
+</script>
+</body>
+</html>
